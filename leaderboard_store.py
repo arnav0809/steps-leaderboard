@@ -134,6 +134,52 @@ def save_score(day, name: str, steps: int, secrets) -> None:
         _json_save(day, name, steps)
 
 
+def _sheet_delete_day(ws, day: str) -> None:
+    # Collect matching row numbers, then delete bottom-up so indices stay valid.
+    rows = [i for i, row in enumerate(ws.get_all_records(), start=2)
+            if str(row.get("date")) == day]
+    for i in reversed(rows):
+        ws.delete_rows(i)
+
+
+def _sheet_delete_all(ws) -> None:
+    ws.clear()
+    ws.append_row(HEADER)
+
+
+def _json_delete_day(day: str) -> None:
+    path = _json_path(day)
+    if os.path.exists(path):
+        os.remove(path)
+
+
+def _json_delete_all() -> None:
+    if not os.path.isdir(DATA_DIR):
+        return
+    for fname in os.listdir(DATA_DIR):
+        if fname.endswith(".json"):
+            os.remove(os.path.join(DATA_DIR, fname))
+
+
+def delete_day(day, secrets) -> None:
+    """Remove every submission for one date."""
+    day = _normalize_day(day)
+    ws = _get_worksheet(secrets)
+    if ws is not None:
+        _sheet_delete_day(ws, day)
+    else:
+        _json_delete_day(day)
+
+
+def delete_all(secrets) -> None:
+    """Remove ALL submissions (full competition reset)."""
+    ws = _get_worksheet(secrets)
+    if ws is not None:
+        _sheet_delete_all(ws)
+    else:
+        _json_delete_all()
+
+
 def load_all_scores(secrets) -> dict[str, dict[str, int]]:
     """Return every submission: {date: {name: steps}}."""
     ws = _get_worksheet(secrets)

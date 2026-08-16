@@ -82,7 +82,7 @@ if st.button("Submit", type="primary", use_container_width=True):
             except Exception as e:
                 st.error(f"Read {result.steps:,} steps but failed to save: {e}")
             else:
-                st.success(f"✅ Saved {result.steps:,} steps for **{name}** on {chosen_date}!")
+                st.success(f"✅ Saved {result.steps:,} steps for **{name.upper()}** on {chosen_date}!")
                 if result.confidence == "medium":
                     st.info(f"Note: the image was a bit hard to read ({result.notes or 'medium confidence'}). "
                             "Resubmit a clearer screenshot if the number looks wrong.")
@@ -132,15 +132,18 @@ def show_aggregate(totals):
 
 tab_today, tab_week, tab_overall = st.tabs(["📅 Today", "🗓️ This Week", "🌍 Overall"])
 
-day_str = chosen_date.strftime("%Y-%m-%d")
+# Leaderboards are always anchored to the CURRENT date, regardless of which
+# date was picked above for submitting (the picker is only for backfilling).
+today = date.today()
+today_str = today.strftime("%Y-%m-%d")
 
 with tab_today:
-    st.markdown(f"**{chosen_date.strftime('%A, %B %d, %Y')}**")
-    show_daily(all_scores.get(day_str, {}))
+    st.markdown(f"**{today.strftime('%A, %B %d, %Y')}**")
+    show_daily(all_scores.get(today_str, {}))
 
 with tab_week:
-    # Week = Monday..Sunday containing the selected date.
-    monday = chosen_date - timedelta(days=chosen_date.weekday())
+    # Current week = Monday..Sunday containing today.
+    monday = today - timedelta(days=today.weekday())
     week_days = {(monday + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(7)}
     st.markdown(f"**Week of {monday.strftime('%b %d')} – {(monday + timedelta(days=6)).strftime('%b %d, %Y')}**")
     show_aggregate(store.aggregate(all_scores, week_days))
@@ -148,6 +151,25 @@ with tab_week:
 with tab_overall:
     st.markdown(f"**All time** · {len(all_scores)} day(s) of data")
     show_aggregate(store.aggregate(all_scores))
+
+st.divider()
+with st.expander("🗑️ Reset options (careful — cannot be undone)"):
+    confirm = st.checkbox("I'm sure I want to delete data")
+    rc1, rc2 = st.columns(2)
+    with rc1:
+        if st.button("Reset TODAY's board", use_container_width=True):
+            if confirm:
+                store.delete_day(today, SECRETS)
+                st.rerun()
+            else:
+                st.warning("Tick the confirmation box first.")
+    with rc2:
+        if st.button("Reset EVERYTHING", use_container_width=True):
+            if confirm:
+                store.delete_all(SECRETS)
+                st.rerun()
+            else:
+                st.warning("Tick the confirmation box first.")
 
 if not store.using_google_sheets(SECRETS):
     st.caption("⚠️ Using local storage — fine on your laptop, but on Streamlit Cloud "
